@@ -1,0 +1,163 @@
+// Carrio Motors - Leaflet map functionality.
+// This script loads official headquarters stored in brands.json and never requests geolocation automatically.
+
+window.setTimeout(function () {
+    if (!document.getElementById("brandMap") || typeof L === "undefined") { return; }
+
+    var brandLocations = [];
+    var brandMarkers = [];
+    var currentLocationMarker = null;
+    var accuracyCircle = null;
+
+    // Create an OpenStreetMap map centered on a neutral world view.
+    var map = L.map("brandMap", { scrollWheelZoom: true }).setView([30, 10], 2);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    // Load brands and create location controls.
+    $.ajax({
+        url: "data/brands.json",
+        method: "GET",
+        dataType: "json",
+        success: function (brands) {
+            brandLocations = brands;
+            for (var i = 0; i < brands.length; i++) {
+                $("#mapBrandSelect").append('<option value="' + brands[i].id + '">' + brands[i].name + '</option>');
+            }
+            showAllLocations();
+        },
+        error: function () {
+            $("#mapStatus").text("Brand locations could not be loaded.");
+        }
+    });
+
+    // Select a brand location from the dropdown.
+    $("#mapBrandSelect").on("change", function () {
+        var brandId = $(this).val();
+        if (brandId) {
+            showBrandLocation(brandId);
+        }
+    });
+
+    // Brand cards call this button to select and show a headquarters location.
+    $(document).on("click", "[data-location-brand]", function () {
+        var brandId = $(this).attr("data-location-brand");
+        $("#mapBrandSelect").val(brandId);
+        showBrandLocation(brandId);
+    });
+
+    // Request geolocation only after the user clicks the button.
+    $("#useLocationBtn").on("click", function () {
+        if (!("geolocation" in navigator)) {
+            showLocationError("Geolocation is not supported by this browser.");
+            return;
+        }
+
+        var button = $(this);
+        button.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-2"></span> Locating...');
+        $("#mapStatus").text("Requesting your location...");
+
+        navigator.geolocation.getCurrentPosition(
+            function (position) {
+                var latitude = position.coords.latitude;
+                var longitude = position.coords.longitude;
+                var accuracy = position.coords.accuracy;
+
+                if (currentLocationMarker) { map.removeLayer(currentLocationMarker); }
+                if (accuracyCircle) { map.removeLayer(accuracyCircle); }
+
+                currentLocationMarker = L.marker([latitude, longitude]).addTo(map);
+                currentLocationMarker.bindPopup("<strong>My Current Location</strong><br>Latitude: " + latitude.toFixed(5) + "<br>Longitude: " + longitude.toFixed(5)).openPopup();
+
+                if (accuracy) {
+                    accuracyCircle = L.circle([latitude, longitude], { radius: accuracy, color: "#c9a45c", fillColor: "#c9a45c", fillOpacity: 0.12 }).addTo(map);
+                }
+
+                map.flyTo([latitude, longitude], 14, { duration: 1.2 });
+                $("#mapInfoTitle").text("My Current Location");
+                $("#mapInfoAddress").text("Latitude " + latitude.toFixed(5) + " • Longitude " + longitude.toFixed(5));
+                $("#mapStatus").text("Accuracy: approximately " + Math.round(accuracy || 0) + " metres");
+                $("#mapGoogleLink").removeClass("d-none").attr("href", "https://www.google.com/maps?q=" + latitude + "," + longitude);
+                $("#tickerLocation").text("Approx. location: " + latitude.toFixed(4) + "°, " + longitude.toFixed(4) + "°");
+                button.prop("disabled", false).html('<i class="bi bi-crosshair"></i> Use My Location');
+            },
+            function (error) {
+                var message = "Location unavailable.";
+                if (error.code === 1) { message = "Location permission was denied. Enable location access in your browser settings, then try again."; }
+                if (error.code === 2) { message = "Your location could not be determined. Check your device or network settings."; }
+                if (error.code === 3) { message = "The location request timed out. Please try again."; }
+                showLocationError(message);
+                button.prop("disabled", false).html('<i class="bi bi-crosshair"></i> Use My Location');
+                $("#tickerLocation").text("Location unavailable");
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
+    });
+
+    // Reset to a worldwide overview.
+    $("#resetMapBtn").on("click", function () {
+        map.flyTo([30, 10], 2, { duration: 1 });
+        $("#mapInfoTitle").text("Carrio Motors Map");
+        $("#mapInfoAddress").text("Select a brand or use your location to begin.");
+        $("#mapStatus").text("Map reset.");
+        $("#mapGoogleLink").addClass("d-none");
+    });
+
+    // Show all available brand headquarters.
+    $("#showAllLocationsBtn").on("click", showAllLocations);
+
+    function showBrandLocation(brandId) {
+        var brand = null;
+        for (var i = 0; i < brandLocations.length; i++) {
+            if (brandLocations[i].id === brandId) { brand = brandLocations[i]; break; }
+        }
+        if (!brand || !brand.location || !brand.location.lat) {
+            $("#mapStatus").text("A verified location is unavailable for this brand.");
+            return;
+        }
+
+        map.flyTo([brand.location.lat, brand.location.lng], 12, { duration: 1.2 });
+        $("#mapInfoTitle").text(brand.location.name);
+        $("#mapInfoAddress").text(brand.location.address);
+        $("#mapStatus").text("Verified company headquarters location displayed.");
+        $("#mapGoogleLink").removeClass("d-none").attr("href", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(brand.location.address));
+
+        L.popup().setLatLng([brand.location.lat, brand.location.lng]).setContent("<strong>" + brand.location.name + "</strong><br>" + brand.location.address).openOn(map);
+    }
+
+    function showAllLocations() {
+        for (var i = 0; i < brandMarkers.length; i++) { map.removeLayer(brandMarkers[i]); }
+        brandMarkers = [];
+
+        for (var b = 0; b < brandLocations.length; b++) {
+            var brand = brandLocations[b];
+            if (brand.location && brand.location.lat && brand.location.lng) {
+                var marker = L.marker([brand.location.lat, brand.location.lng]).addTo(map);
+                marker.bindPopup("<strong>" + brand.location.name + "</strong><br>" + brand.location.address);
+                brandMarkers.push(marker);
+            }
+        }
+
+        if (brandMarkers.length > 0) {
+            var group = L.featureGroup(brandMarkers);
+            map.fitBounds(group.getBounds().pad(0.35));
+        }
+    }
+
+    function showLocationError(message) {
+        $("#mapStatus").text(message);
+        $("#mapInfoTitle").text("Location Status");
+        $("#mapInfoAddress").text("You can still explore official brand locations on the map.");
+        $("#mapGoogleLink").addClass("d-none");
+        showToast("Location unavailable", message, "danger");
+    }
+
+    function showToast(title, message, type) {
+        var toast = $('<div class="toast carrio-toast" role="alert"><div class="toast-header"><strong class="me-auto">' + title + '</strong><button type="button" class="btn-close" data-bs-dismiss="toast"></button></div><div class="toast-body">' + message + '</div></div>');
+        $("#toastContainer").append(toast);
+        new bootstrap.Toast(toast[0], { delay: 5000 }).show();
+    }
+}, 900);
