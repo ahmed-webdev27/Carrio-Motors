@@ -1,8 +1,70 @@
 // Carrio Motors - Leaflet map functionality.
 // This script loads official headquarters stored in brands.json and never requests geolocation automatically.
 
-window.setTimeout(function () {
-    if (!document.getElementById("brandMap") || typeof L === "undefined") { return; }
+(function () {
+var mapInitialized = false;
+var mapObserver = null;
+var pendingBrandId = "";
+var showBrandLocationAction = null;
+
+$(document).on("carrio:sections-loaded", function () {
+    if (pendingBrandId) { scrollToLocations(); }
+});
+
+$(document).on("carrio:section-loaded", function (event, sectionName) {
+    if (sectionName !== "locations") { return; }
+    if (pendingBrandId) {
+        scrollToLocations();
+        initializeMap();
+    } else {
+        observeMap();
+    }
+});
+
+$(document).on("click", "[data-location-brand]", function () {
+    pendingBrandId = $(this).attr("data-location-brand");
+    scrollToLocations();
+    if (showBrandLocationAction) {
+        showBrandLocationAction(pendingBrandId);
+    } else {
+        observeMap();
+    }
+});
+
+$(observeMap);
+
+function scrollToLocations() {
+    var locations = $("#locations");
+    if (locations.length) {
+        $("html, body").stop(true).animate({ scrollTop: locations.offset().top - 78 }, 650);
+    }
+}
+
+function observeMap() {
+    var mapElement = document.getElementById("brandMap");
+    if (mapInitialized || mapObserver || !mapElement || typeof L === "undefined") { return; }
+    if (!("IntersectionObserver" in window)) {
+        initializeMap();
+        return;
+    }
+
+    mapObserver = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) {
+            mapObserver.disconnect();
+            mapObserver = null;
+            initializeMap();
+        }
+    }, { rootMargin: "600px 0px" });
+    mapObserver.observe(mapElement);
+}
+
+function initializeMap() {
+    if (mapInitialized || !document.getElementById("brandMap") || typeof L === "undefined") { return; }
+    if (mapObserver) {
+        mapObserver.disconnect();
+        mapObserver = null;
+    }
+    mapInitialized = true;
 
     var brandLocations = [];
     var brandMarkers = [];
@@ -28,6 +90,9 @@ window.setTimeout(function () {
                 $("#mapBrandSelect").append('<option value="' + brands[i].id + '">' + brands[i].name + '</option>');
             }
             showAllLocations();
+            $("#mapStatus").text("Select a brand or use your location to begin.");
+            showBrandLocationAction = showBrandLocation;
+            if (pendingBrandId) { showBrandLocation(pendingBrandId); }
         },
         error: function () {
             $("#mapStatus").text("Brand locations could not be loaded.");
@@ -39,25 +104,29 @@ window.setTimeout(function () {
         var brandId = $(this).val();
         if (brandId) {
             showBrandLocation(brandId);
+        } else {
+            $("#selectedBrandBtn").addClass("d-none").text("");
         }
     });
 
-    // Brand cards call this button to select and show a headquarters location.
-    $(document).on("click", "[data-location-brand]", function () {
-        var brandId = $(this).attr("data-location-brand");
-        $("#mapBrandSelect").val(brandId);
-        showBrandLocation(brandId);
+    $("#selectedBrandBtn").on("click", function () {
+        var brandId = $("#mapBrandSelect").val();
+        if (brandId) { showBrandLocation(brandId); }
     });
 
     // Request geolocation only after the user clicks the button.
     $("#useLocationBtn").on("click", function () {
         if (!("geolocation" in navigator)) {
-            showLocationError("Geolocation is not supported by this browser.");
+            showLocationError(window.isSecureContext === false
+                ? "Location access requires a secure connection. Open this site over HTTPS or localhost."
+                : "Geolocation is not supported by this browser.");
             return;
         }
 
         var button = $(this);
         button.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-2"></span> Locating...');
+        $("#mapBrandSelect").val("");
+        $("#selectedBrandBtn").addClass("d-none").text("");
         $("#mapStatus").text("Requesting your location...");
 
         navigator.geolocation.getCurrentPosition(
@@ -93,32 +162,40 @@ window.setTimeout(function () {
                 button.prop("disabled", false).html('<i class="bi bi-crosshair"></i> Use My Location');
                 $("#tickerLocation").text("Location unavailable");
             },
-            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }
         );
     });
 
     // Reset to a worldwide overview.
     $("#resetMapBtn").on("click", function () {
         map.flyTo([30, 10], 2, { duration: 1 });
+        $("#mapBrandSelect").val("");
         $("#mapInfoTitle").text("Carrio Motors Map");
         $("#mapInfoAddress").text("Select a brand or use your location to begin.");
         $("#mapStatus").text("Map reset.");
         $("#mapGoogleLink").addClass("d-none");
+        $("#selectedBrandBtn").addClass("d-none").text("");
     });
 
     // Show all available brand headquarters.
-    $("#showAllLocationsBtn").on("click", showAllLocations);
+    $("#showAllLocationsBtn").on("click", function () {
+        $("#mapBrandSelect").val("");
+        $("#selectedBrandBtn").addClass("d-none").text("");
+        showAllLocations();
+    });
 
     function showBrandLocation(brandId) {
         var brand = null;
         for (var i = 0; i < brandLocations.length; i++) {
             if (brandLocations[i].id === brandId) { brand = brandLocations[i]; break; }
         }
-        if (!brand || !brand.location || !brand.location.lat) {
+        if (!brand || !brand.location || !Number.isFinite(Number(brand.location.lat)) || !Number.isFinite(Number(brand.location.lng))) {
             $("#mapStatus").text("A verified location is unavailable for this brand.");
             return;
         }
 
+        $("#mapBrandSelect").val(brandId);
+        $("#selectedBrandBtn").removeClass("d-none").text(brand.name).attr("aria-label", "Show " + brand.name + " headquarters on map");
         map.flyTo([brand.location.lat, brand.location.lng], 12, { duration: 1.2 });
         $("#mapInfoTitle").text(brand.location.name);
         $("#mapInfoAddress").text(brand.location.address);
@@ -134,7 +211,7 @@ window.setTimeout(function () {
 
         for (var b = 0; b < brandLocations.length; b++) {
             var brand = brandLocations[b];
-            if (brand.location && brand.location.lat && brand.location.lng) {
+            if (brand.location && Number.isFinite(Number(brand.location.lat)) && Number.isFinite(Number(brand.location.lng))) {
                 var marker = L.marker([brand.location.lat, brand.location.lng]).addTo(map);
                 marker.bindPopup("<strong>" + brand.location.name + "</strong><br>" + brand.location.address);
                 brandMarkers.push(marker);
@@ -160,4 +237,5 @@ window.setTimeout(function () {
         $("#toastContainer").append(toast);
         new bootstrap.Toast(toast[0], { delay: 5000 }).show();
     }
-}, 900);
+}
+}());

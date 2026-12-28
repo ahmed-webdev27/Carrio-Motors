@@ -1,1 +1,56 @@
-<section class="section-padding contact-section" id="contact"><div class="container"><div class="section-heading light" data-aos="fade-up"><span class="section-kicker">GET IN TOUCH</span><h2>Start a <span>Conversation</span></h2><p>Ask about a vehicle, booking or dealer service.</p></div><div class="row g-4"><div class="col-lg-5"><div class="contact-details"><h3>Carrio Motors Pakistan</h3><p>Send an enquiry using this demonstration form.</p><div class="contact-item"><i class="bi bi-envelope"></i><span><small>EMAIL</small><strong>info@carriomotors.example</strong></span></div><div class="contact-item"><i class="bi bi-telephone"></i><span><small>PHONE</small><strong>+92 300 0000000</strong></span></div><div class="contact-item"><i class="bi bi-geo-alt"></i><span><small>ADDRESS</small><strong>Placeholder address — Pakistan</strong></span></div><small class="placeholder-label">Placeholder contact details for demonstration</small></div></div><div class="col-lg-7"><form id="contactForm" class="contact-form needs-validation" novalidate><div class="row g-3"><div class="col-md-6"><label for="fullName" class="form-label">Full Name</label><input type="text" class="form-control" id="fullName" required minlength="2"><div class="invalid-feedback">Please enter your full name.</div></div><div class="col-md-6"><label for="emailAddress" class="form-label">Email Address</label><input type="email" class="form-control" id="emailAddress" required><div class="invalid-feedback">Please enter a valid email.</div></div><div class="col-md-6"><label for="phoneNumber" class="form-label">Phone Number</label><input type="tel" class="form-control" id="phoneNumber" required pattern="[0-9+() -]{7,20}"><div class="invalid-feedback">Please enter a valid phone number.</div></div><div class="col-md-6"><label for="subject" class="form-label">Subject</label><input type="text" class="form-control" id="subject" required minlength="3"><div class="invalid-feedback">Please enter a subject.</div></div><div class="col-12"><label for="message" class="form-label">Message</label><textarea class="form-control" id="message" rows="5" required minlength="10"></textarea><div class="invalid-feedback">Please enter at least 10 characters.</div></div><div class="col-12"><button type="submit" class="btn btn-gold">Send Message <i class="bi bi-send"></i></button></div></div><div id="formSuccess" class="alert alert-success mt-3 d-none"><i class="bi bi-check-circle me-2"></i>Thank you! Your message passed validation. This frontend demo does not send or store the information.</div></form></div></div></div></section>
+<section class="section-padding contact-section" id="contact">
+    <div class="container">
+        <div class="section-heading light" data-aos="fade-up">
+            <span class="section-kicker">GET IN TOUCH</span>
+            <h2>Start a <span>Conversation</span></h2>
+            <p>Ask about a vehicle, booking or dealer service.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="contact-details">
+                    <h3>Carrio Motors Pakistan</h3>
+                    <p>Send an enquiry using this demonstration form.</p>
+                    <div class="contact-item"><i class="bi bi-envelope"></i><span><small>EMAIL</small><strong>info@carriomotors.example</strong></span></div>
+                    <div class="contact-item"><i class="bi bi-telephone"></i><span><small>PHONE</small><strong>+92 300 0000000</strong></span></div>
+                    <div class="contact-item"><i class="bi bi-geo-alt"></i><span><small>ADDRESS</small><strong>Placeholder address — Pakistan</strong></span></div>
+                    <small class="placeholder-label">Placeholder contact details for demonstration</small>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <form id="contactForm" class="contact-form needs-validation" novalidate>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="fullName" class="form-label">Full Name</label>
+                            <input type="text" class="form-control" id="fullName" required minlength="3" maxlength="16" pattern="[\p{L} '\x2d]{3,16}" title="Use 3 to 16 letters, spaces, apostrophes, or hyphens only.">
+                            <div class="invalid-feedback">Use 3 to 16 letters, spaces, apostrophes, or hyphens; numbers are not allowed.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="emailAddress" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" id="emailAddress" required>
+                            <div class="invalid-feedback">Please enter a valid email.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="phoneNumber" class="form-label">Phone Number</label>
+                            <input type="tel" class="form-control" id="phoneNumber" required pattern="[0-9+\x28\x29\x20\x2d]{7,20}">
+                            <div class="invalid-feedback">Please enter a valid phone number.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="subject" class="form-label">Subject</label>
+                            <input type="text" class="form-control" id="subject" required minlength="3">
+                            <div class="invalid-feedback">Please enter a subject.</div>
+                        </div>
+                        <div class="col-12">
+                            <label for="message" class="form-label">Message</label>
+                            <textarea class="form-control" id="message" rows="5" required minlength="10"></textarea>
+                            <div class="invalid-feedback">Please enter at least 10 characters.</div>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-gold">Send Message <i class="bi bi-send"></i></button>
+                        </div>
+                    </div>
+                    <div id="formFeedback" class="alert alert-success mt-3 d-none" role="status" aria-live="polite"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
