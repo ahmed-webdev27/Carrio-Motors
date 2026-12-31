@@ -1,26 +1,63 @@
 // Vehicle AJAX inventory, filters and independent Show More controls.
 $(document).ready(function () {
-    var allCars = [];
+    var allCars = null;
     var expandedBrands = {};
+    var pendingBrand = "";
+    var pendingCategory = "";
 
-    $.ajax({ url: "data/cars.json", method: "GET", dataType: "json",
-        success: function (cars) { allCars = cars; $("#carLoading").addClass("d-none"); displayCars(allCars); },
-        error: function () { $("#carLoading").addClass("d-none"); $("#carError").removeClass("d-none").text("The vehicle collection could not be loaded."); }
+    $(document).on("carrio:view-loaded", function (event, viewName) {
+        if (viewName !== "vehicles") { return; }
+        expandedBrands = {};
+        if (allCars) {
+            $("#carLoading").addClass("d-none");
+            applyPendingFilters();
+            return;
+        }
+        $.ajax({
+            url: "./data/cars.json",
+            method: "GET",
+            dataType: "json",
+            success: function (cars) {
+                allCars = cars;
+                $("#carLoading").addClass("d-none");
+                applyPendingFilters();
+            },
+            error: function () {
+                $("#carLoading").addClass("d-none");
+                $("#carError").removeClass("d-none").text("The vehicle collection could not be loaded.");
+            }
+        });
     });
 
     $(document).on("input", "#carSearch", filterCars);
     $(document).on("change", "#brandFilter, #categoryFilter", filterCars);
     $(document).on("click", "#clearFilters", function () { $("#carSearch").val(""); $("#brandFilter").val("All"); $("#categoryFilter").val("All"); expandedBrands = {}; filterCars(); });
-    $(document).on("click", "#brandGrid [data-brand]", function () { $("#brandFilter").val($(this).attr("data-brand")); filterCars(); $("html, body").animate({ scrollTop: $("#vehicles").offset().top - 78 }, 650); });
-    $(document).on("click", "#performance [data-category]", function () { $("#categoryFilter").val($(this).attr("data-category")); filterCars(); $("html, body").animate({ scrollTop: $("#vehicles").offset().top - 78 }, 650); });
+    $(document).on("click", "#brandGrid [data-brand]", function () {
+        pendingBrand = $(this).attr("data-brand");
+        window.location.hash = "#vehicles";
+    });
+    $(document).on("click", "#performance [data-category]", function () {
+        pendingCategory = $(this).attr("data-category");
+        window.location.hash = "#vehicles";
+    });
 
     function filterCars() {
+        if (!allCars) { return; }
         var search = $("#carSearch").val().toLowerCase();
         var brand = $("#brandFilter").val();
         var category = $("#categoryFilter").val();
         var filtered = [];
         for (var i = 0; i < allCars.length; i++) { var car = allCars[i]; var name = (car.brand + " " + car.model).toLowerCase(); if (name.indexOf(search) !== -1 && (brand === "All" || car.brand === brand) && (category === "All" || car.category === category)) { filtered.push(car); } }
         displayCars(filtered);
+    }
+
+    function applyPendingFilters() {
+        $("#carSearch").val("");
+        $("#brandFilter").val(pendingBrand || "All");
+        $("#categoryFilter").val(pendingCategory || "All");
+        pendingBrand = "";
+        pendingCategory = "";
+        filterCars();
     }
 
     function displayCars(cars) {

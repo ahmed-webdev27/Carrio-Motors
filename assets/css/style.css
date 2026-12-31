@@ -18,8 +18,10 @@
 /* Base styles */
 html { scroll-behavior: smooth; scroll-padding-top: 82px; }
 body {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
     margin: 0;
-    padding-bottom: 42px;
     overflow-x: hidden;
     font-family: "Manrope", sans-serif;
     color: var(--text);
@@ -27,6 +29,8 @@ body {
 }
 img { max-width: 100%; }
 a { text-decoration: none; }
+#app-content { width: 100%; flex: 1 0 auto; padding-top: 78px; }
+#app-content .section-loading { display: flex; min-height: 50vh; align-items: center; justify-content: center; gap: 12px; color: var(--muted); }
 .section-padding { padding: 96px 0; }
 
 /* Shared section headings */
@@ -66,7 +70,7 @@ a { text-decoration: none; }
 .navbar-toggler-icon { filter: invert(1); }
 
 /* Hero carousel */
-.hero-section, .hero-section .carousel, .hero-section .carousel-inner, .hero-section .carousel-item { height: calc(100vh - 42px); min-height: 620px; max-height: 850px; }
+.hero-section, .hero-section .carousel, .hero-section .carousel-inner, .hero-section .carousel-item { height: calc(100vh - 78px); min-height: 620px; max-height: 850px; }
 .hero-section .carousel-item > img { height: 100%; object-fit: cover; }
 .hero-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,12,24,0.91) 0%, rgba(4,12,24,0.55) 48%, rgba(4,12,24,0.12) 100%); }
 .carousel-caption { position: absolute; top: 50%; right: auto; bottom: auto; left: calc((100% - 1320px)/2); width: min(720px, calc(100% - 60px)); text-align: left; transform: translateY(-43%); }
@@ -323,6 +327,7 @@ a { text-decoration: none; }
 @media (max-width: 767.98px) {
     .carrio-navbar { height: 68px; }
     .navbar-collapse { top: 68px; }
+    #app-content { padding-top: 68px; }
     .brand-mark { width: 38px; height: 38px; }
     .navbar-brand strong { font-size: 0.95rem; }
     .hero-section, .hero-section .carousel, .hero-section .carousel-inner, .hero-section .carousel-item { height: 660px; min-height: 660px; }
@@ -350,11 +355,6 @@ a { text-decoration: none; }
     .vehicle-price { max-width: 110px; }
     .detail-list { grid-template-columns: 1fr; }
     .contact-details, .contact-form { padding: 24px 18px; }
-    .bottom-ticker { height: 38px; }
-    body { padding-bottom: 38px; }
-    .ticker-label { width: 68px; flex-basis: 68px; }
-    .ticker-track { font-size: 0.68rem; }
-    .back-to-top { bottom: 52px; right: 12px; }
 }
 @media (max-width: 767.98px) {
     .modal-dialog { width: 90vw; max-width: 90vw; margin: 1rem auto; }

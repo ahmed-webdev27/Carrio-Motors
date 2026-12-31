@@ -4,41 +4,32 @@
 (function () {
 var mapInitialized = false;
 var mapObserver = null;
+var map = null;
 var pendingBrandId = "";
-var showBrandLocationAction = null;
+var cachedBrandLocations = null;
 
-$(document).on("carrio:sections-loaded", function () {
-    if (pendingBrandId) { scrollToLocations(); }
+$(document).on("carrio:view-loaded", function (event, viewName) {
+    if (viewName === "locations") { observeMap(); }
 });
 
-$(document).on("carrio:section-loaded", function (event, sectionName) {
-    if (sectionName !== "locations") { return; }
-    if (pendingBrandId) {
-        scrollToLocations();
-        initializeMap();
-    } else {
-        observeMap();
+$(document).on("carrio:view-unloading", function (event, viewName) {
+    if (viewName !== "locations") { return; }
+    if (mapObserver) {
+        mapObserver.disconnect();
+        mapObserver = null;
     }
+    if (map) {
+        map.stop();
+        map.remove();
+        map = null;
+    }
+    mapInitialized = false;
 });
 
 $(document).on("click", "[data-location-brand]", function () {
     pendingBrandId = $(this).attr("data-location-brand");
-    scrollToLocations();
-    if (showBrandLocationAction) {
-        showBrandLocationAction(pendingBrandId);
-    } else {
-        observeMap();
-    }
+    window.location.hash = "#locations";
 });
-
-$(observeMap);
-
-function scrollToLocations() {
-    var locations = $("#locations");
-    if (locations.length) {
-        $("html, body").stop(true).animate({ scrollTop: locations.offset().top - 78 }, 650);
-    }
-}
 
 function observeMap() {
     var mapElement = document.getElementById("brandMap");
@@ -72,7 +63,8 @@ function initializeMap() {
     var accuracyCircle = null;
 
     // Create an OpenStreetMap map centered on a neutral world view.
-    var map = L.map("brandMap", { scrollWheelZoom: true }).setView([30, 10], 2);
+    map = L.map("brandMap", { scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false }).setView([30, 10], 2);
+    var mapInstance = map;
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
@@ -80,24 +72,23 @@ function initializeMap() {
     }).addTo(map);
 
     // Load brands and create location controls.
-    $.ajax({
-        url: "data/brands.json",
-        method: "GET",
-        dataType: "json",
-        success: function (brands) {
-            brandLocations = brands;
-            for (var i = 0; i < brands.length; i++) {
-                $("#mapBrandSelect").append('<option value="' + brands[i].id + '">' + brands[i].name + '</option>');
+    if (cachedBrandLocations) {
+        populateBrandLocations(cachedBrandLocations);
+    } else {
+        $.ajax({
+            url: "./data/brands.json",
+            method: "GET",
+            dataType: "json",
+            success: function (brands) {
+                if (map !== mapInstance) { return; }
+                cachedBrandLocations = brands;
+                populateBrandLocations(brands);
+            },
+            error: function () {
+                $("#mapStatus").text("Brand locations could not be loaded.");
             }
-            showAllLocations();
-            $("#mapStatus").text("Select a brand or use your location to begin.");
-            showBrandLocationAction = showBrandLocation;
-            if (pendingBrandId) { showBrandLocation(pendingBrandId); }
-        },
-        error: function () {
-            $("#mapStatus").text("Brand locations could not be loaded.");
-        }
-    });
+        });
+    }
 
     // Select a brand location from the dropdown.
     $("#mapBrandSelect").on("change", function () {
@@ -150,7 +141,6 @@ function initializeMap() {
                 $("#mapInfoAddress").text("Latitude " + latitude.toFixed(5) + " • Longitude " + longitude.toFixed(5));
                 $("#mapStatus").text("Accuracy: approximately " + Math.round(accuracy || 0) + " metres");
                 $("#mapGoogleLink").removeClass("d-none").attr("href", "https://www.google.com/maps?q=" + latitude + "," + longitude);
-                $("#tickerLocation").text("Approx. location: " + latitude.toFixed(4) + "°, " + longitude.toFixed(4) + "°");
                 button.prop("disabled", false).html('<i class="bi bi-crosshair"></i> Use My Location');
             },
             function (error) {
@@ -160,7 +150,6 @@ function initializeMap() {
                 if (error.code === 3) { message = "The location request timed out. Please try again."; }
                 showLocationError(message);
                 button.prop("disabled", false).html('<i class="bi bi-crosshair"></i> Use My Location');
-                $("#tickerLocation").text("Location unavailable");
             },
             { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }
         );
@@ -203,6 +192,19 @@ function initializeMap() {
         $("#mapGoogleLink").removeClass("d-none").attr("href", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(brand.location.address));
 
         L.popup().setLatLng([brand.location.lat, brand.location.lng]).setContent("<strong>" + brand.location.name + "</strong><br>" + brand.location.address).openOn(map);
+    }
+
+    function populateBrandLocations(brands) {
+        brandLocations = brands;
+        for (var i = 0; i < brands.length; i++) {
+            $("#mapBrandSelect").append('<option value="' + brands[i].id + '">' + brands[i].name + '</option>');
+        }
+        showAllLocations();
+        $("#mapStatus").text("Select a brand or use your location to begin.");
+        if (pendingBrandId) {
+            showBrandLocation(pendingBrandId);
+            pendingBrandId = "";
+        }
     }
 
     function showAllLocations() {

@@ -1,93 +1,145 @@
-// Carrio Motors modular SPA loader.
-// Loads shared components and section files separately using jQuery AJAX.
-
-$(document).ready(function () {
-    loadComponent("navbar", "components/navbar.html", "#navbarContainer", function () {
-        loadComponent("visitorCounter", "components/visitor-counter.html", "#visitorCounterContainer");
-    });
-    loadComponent("ticker", "components/ticker.html", "#tickerContainer");
-    loadComponent("backToTop", "components/back-to-top.html", "#backToTopContainer");
-    loadComponent("modals", "components/modals.html", "#modalsContainer");
-
-    var sections = [
+// Hash-routed SPA view loader.
+document.addEventListener("DOMContentLoaded", function () {
+    var routes = [
         "home", "brands", "performance", "vehicles", "warranty",
-        "finance", "videos", "locations", "gallery", "about", "contact", "sitemap"
+        "finance", "videos", "locations", "gallery", "about", "contact"
     ];
+    var viewCache = new Map();
+    var app = document.getElementById("app-content");
+    var currentRoute = "";
+    var navigationId = 0;
+    var sharedUiPromise = null;
+    document.getElementById("copyrightYear").textContent = new Date().getFullYear();
 
-    var loadedSections = {};
-    var completedSections = 0;
+    function loadSharedUi() {
+        if (sharedUiPromise) { return sharedUiPromise; }
+        var toastContainer = document.createElement("div");
+        toastContainer.id = "toastContainer";
+        toastContainer.className = "toast-container position-fixed bottom-0 end-0 p-3";
+        document.body.appendChild(toastContainer);
 
-    function markSectionComplete() {
-        completedSections++;
-        if (completedSections === sections.length) {
-            $(document).trigger("carrio:sections-loaded");
+        sharedUiPromise = fetch("./components/modals.html")
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("Modal markup request failed: " + response.status);
+                }
+                return response.text();
+            })
+            .then(function (html) {
+                var template = document.createElement("template");
+                template.innerHTML = html;
+                document.body.appendChild(template.content);
+                return true;
+            })
+            .catch(function (error) {
+                console.error("Could not load shared modal markup.", error);
+                return false;
+            });
+        return sharedUiPromise;
+    }
+
+    function getView(route) {
+        if (!viewCache.has(route)) {
+            var request = fetch("./pages/" + route + ".html")
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Page request failed: " + response.status);
+                    }
+                    return response.text();
+                })
+                .catch(function (error) {
+                    viewCache.delete(route);
+                    throw error;
+                });
+            viewCache.set(route, request);
         }
+        return viewCache.get(route);
     }
 
-    function hidePageLoader() {
-        $("#sectionLoading").remove();
-        $("#pageLoader").addClass("loaded");
+    function showLoading() {
+        app.setAttribute("aria-busy", "true");
+        app.innerHTML = '<div class="section-loading" role="status"><span class="spinner-border text-warning" aria-hidden="true"></span><span>Loading Carrio Motors...</span></div>';
     }
 
-    function checkInitialContent() {
-        if ($("#home").length && $("#mainNavbar").length) {
-            hidePageLoader();
-        }
+    function showError(error) {
+        console.error("Could not load the requested page.", error);
+        app.setAttribute("aria-busy", "false");
+        app.innerHTML = '<section class="section-padding"><div class="container"><div class="alert alert-danger" role="alert">This page could not be loaded. Please check your connection and try again.</div></div></section>';
     }
 
-    window.setTimeout(hidePageLoader, 8000);
-
-    // Load each section once and place it inside the main SPA element.
-    function loadSection(sectionName) {
-        if (loadedSections[sectionName]) { return; }
-        loadedSections[sectionName] = true;
-
-        $.ajax({
-            url: "pages/" + sectionName + ".html",
-            method: "GET",
-            dataType: "html",
-            success: function (html) {
-                $("#spaContent").append(html);
-                $(document).trigger("carrio:section-loaded", [sectionName]);
-                checkInitialContent();
-                markSectionComplete();
-            },
-            error: function () {
-                $("#spaContent").append('<section class="section-padding"><div class="container"><div class="alert alert-danger">Could not load ' + sectionName + '.html.</div></div></section>');
-                if (sectionName === "home") { hidePageLoader(); }
-                markSectionComplete();
+    function renderRoute(route) {
+        if (!routes.includes(route)) {
+            if (route) {
+                window.location.hash = "#home";
+                return;
             }
+            route = "home";
+        }
+
+        var requestId = ++navigationId;
+        var previousRoute = currentRoute;
+        currentRoute = route;
+        if (previousRoute) {
+            $(document).trigger("carrio:view-unloading", [previousRoute]);
+        }
+
+        showLoading();
+        loadSharedUi().then(function (sharedUiLoaded) {
+            return getView(route).then(function (html) {
+                if (requestId !== navigationId) { return; }
+
+                var template = document.createElement("template");
+                template.innerHTML = html;
+                app.replaceChildren(template.content.cloneNode(true));
+                app.setAttribute("aria-busy", "false");
+                $(document).trigger("carrio:view-loaded", [route]);
+                if (!sharedUiLoaded) {
+                    console.error("Some page dialogs are unavailable because shared markup failed to load.");
+                }
+                if (typeof AOS !== "undefined") { AOS.refresh(); }
+                window.scrollTo({
+                    top: 0,
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+                });
+            });
+        }).catch(function (error) {
+            if (requestId === navigationId) { showError(error); }
         });
     }
 
-    // Load sections in website order. Footer is loaded after the sitemap.
-    for (var i = 0; i < sections.length; i++) {
-        loadSection(sections[i]);
-    }
+    document.addEventListener("click", function (event) {
+        var link = event.target.closest('a[href^="#"]');
+        if (!link) { return; }
+        var href = link.getAttribute("href");
+        if (href === "#") {
+            event.preventDefault();
+            return;
+        }
+        var route = href.slice(1).toLowerCase();
+        if (!routes.includes(route)) { return; }
 
-    $.ajax({
-        url: "pages/footer.html",
-        method: "GET",
-        dataType: "html",
-        success: function (html) { $("#spaContent").append(html); },
-        error: function () { $("#spaContent").append('<footer class="footer"><div class="container"><p>Footer could not be loaded.</p></div></footer>'); }
+        event.preventDefault();
+        if (window.location.hash === "#" + route) {
+            renderRoute(route);
+        } else {
+            window.location.hash = route;
+        }
+
+        var menu = document.getElementById("mainMenu");
+        if (menu && menu.classList.contains("show")) {
+            bootstrap.Collapse.getOrCreateInstance(menu).hide();
+        }
     });
 
-    function loadComponent(name, url, target, callback) {
-        $.ajax({
-            url: url,
-            method: "GET",
-            dataType: "html",
-            success: function (html) {
-                $(target).html(html);
-                if (callback) { callback(); }
-                $(document).trigger("carrio:component-loaded", [name]);
-                checkInitialContent();
-            },
-            error: function () {
-                $(target).html('<div class="alert alert-danger m-3">Could not load component: ' + name + '</div>');
-                if (name === "navbar") { hidePageLoader(); }
-            }
-        });
+    window.addEventListener("hashchange", function () {
+        renderRoute(window.location.hash.slice(1).toLowerCase());
+    });
+
+    loadSharedUi();
+    var initialRoute = window.location.hash.slice(1).toLowerCase();
+    if (!initialRoute) {
+        window.location.hash = "#home";
+    } else {
+        renderRoute(initialRoute);
     }
 });
